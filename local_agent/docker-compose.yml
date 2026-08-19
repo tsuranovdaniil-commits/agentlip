@@ -4,36 +4,121 @@ services:
     container_name: local_qdrant
     restart: unless-stopped
     ports:
-      - "6334:6333"
+      - "${LOCAL_QDRANT_PORT:-6335}:6333"
     volumes:
       - ./data/qdrant:/qdrant/storage
 
   local_agent_api:
-    build: 
+    build:
       context: .
       dockerfile: Dockerfile
     container_name: local_agent_api
     restart: unless-stopped
     ports:
-      - "8001:8000"
+      - "${LOCAL_AGENT_API_PORT:-8002}:8000"
     environment:
-      - MINISTRY_ID=min_example
-      - GLOBAL_BROKER_URL=http://global_broker:8000 # В реальном деплое здесь будет публичный IP
+      - MINISTRY_ID=${MINISTRY_ID:-min_example}
+      - GLOBAL_BROKER_URL=${GLOBAL_BROKER_URL:-http://host.docker.internal:8000}
+      # Доступ к локальной базе документов, которую наполняет модуль ингеста.
+      - QDRANT_URL=http://local_qdrant:6333
+      - INGEST_COLLECTION=${INGEST_COLLECTION:-docs_chunks}
+      - BRIDGE_API_KEY=${BRIDGE_API_KEY:-}
+      - BRIDGE_BASE_URL=${BRIDGE_BASE_URL:-https://bridge-back.admlr.lipetsk.ru/api/v1}
+      - EMBED_MODEL=${EMBED_MODEL:-cifra48/embedding}
+      - VECTOR_SIZE=${VECTOR_SIZE:-1024}
+      - OPENCLAW_URL=http://local_openclaw:8080
+    # Глобальный Брокер живет в отдельном compose-стеке (своя сеть), поэтому
+    # достучаться до него можно только через хост. На Linux/RedOS имени
+    # host.docker.internal нет по умолчанию — добавляем его вручную.
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - local_qdrant
 
   local_openclaw:
-    image: openclaw/openclaw:latest
+    build:
+      context: .
+      dockerfile: Dockerfile.openclaw
     container_name: local_openclaw
     restart: unless-stopped
     ports:
-      - "8080:8080" # Порт UI/API OpenClaw (если применимо)
+      - "${OPENCLAW_PORT:-8081}:8080" # Порт UI/API OpenClaw
     environment:
       - QDRANT_URL=http://local_qdrant:6333
+      - OPENCLAW_QDRANT_URL=http://local_qdrant:6333
       - AGENT_API_URL=http://local_agent_api:8000
-      # Сюда можно добавить токены к OpenAI/Mistral или другие настройки OpenClaw
+      # Служба источников: через нее агент подключает папки по просьбе пользователя.
+      - INGEST_API_URL=http://local_ingest:8000
+      # Служба браузера: работа в ведомственных системах и RPA.
+      - BROWSER_API_URL=http://local_browser:8000
+      - NOVNC_PUBLIC_URL=http://localhost:${NOVNC_PORT:-6081}/vnc.html?autoconnect=true&resize=scale
+      # openclaw.json ссылается на ключ через {"source":"env","id":"BRIDGE_API_KEY"},
+      # поэтому сам ключ в конфиге не хранится.
+      - BRIDGE_API_KEY=${BRIDGE_API_KEY:-}
+      - OPENAI_API_KEY=${BRIDGE_API_KEY:-}
+      - OPENCLAW_BRIDGE_API_KEY=${BRIDGE_API_KEY:-}
+      - OPENCLAW_GATEWAY_TOKEN=${OPENCLAW_GATEWAY_TOKEN:-local-dev-token}
     volumes:
-      - ./config:/app/config # Проброс папки с навыками (skills) и промптами в OpenClaw
+      - ./config:/home/node/.openclaw # Проброс конфигурации OpenClaw
+      - ./workspace:/app/workspace # Проброс рабочей директории OpenClaw
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     depends_on:
       - local_qdrant
       - local_agent_api
+
+  # Модуль изучения источников. Служба работает постоянно: через ее HTTP API
+  # агент заводит новые папки по просьбе пользователя, без правки конфигурации
+  # и перезапуска. Учетные данные к сетевым шарам не покидают этот контейнер.
+  #   docker compose exec local_ingest python -m ingest status
+  local_ingest:
+    build:
+      context: ./ingest
+      dockerfile: Dockerfile
+    container_name: local_ingest
+    restart: unless-stopped
+    ports:
+      - "${INGEST_PORT:-8004}:8000"
+    environment:
+      - MINISTRY_ID=${MINISTRY_ID:-min_example}
+      - QDRANT_URL=http://local_qdrant:6333
+      - INGEST_COLLECTION=${INGEST_COLLECTION:-docs_chunks}
+      - INGEST_SOURCES=/sources
+      - INGEST_DAILY_DOCS=${INGEST_DAILY_DOCS:-100}
+      - INGEST_RUN_TOKEN_BUDGET=${INGEST_RUN_TOKEN_BUDGET:-0}
+      - INGEST_PRIORITY_GLOBS=${INGEST_PRIORITY_GLOBS:-}
+      - BRIDGE_API_KEY=${BRIDGE_API_KEY:-}
+      - BRIDGE_BASE_URL=${BRIDGE_BASE_URL:-https://bridge-back.admlr.lipetsk.ru/api/v1}
+      - EMBED_MODEL=${EMBED_MODEL:-cifra48/embedding}
+      - VECTOR_SIZE=${VECTOR_SIZE:-1024}
+    volumes:
+      # Источники монтируются ТОЛЬКО на чтение: модуль обязан уметь читать
+      # ведомственные документы и не иметь возможности их изменить.
+      - ${INGEST_SOURCES_HOST:-./sources}:/sources:ro
+      - ./data/ingest:/data
+    depends_on:
+      - local_qdrant
+
+  # Браузер для работы с ведомственными системами (ИС, ГИС, ФГИС).
+  # Окно браузера ВИДНО пользователю через noVNC на порту 6081: он наблюдает
+  # работу агента, сам вводит пароли и подтверждает действия, меняющие данные.
+  local_browser:
+    build:
+      context: ./browser
+      dockerfile: Dockerfile
+    container_name: local_browser
+    restart: unless-stopped
+    ports:
+      - "${BROWSER_PORT:-8005}:8000"   # управление
+      - "${NOVNC_PORT:-6081}:6080"     # наблюдение за работой
+    environment:
+      - BROWSER_DATA_DIR=/data
+      - BROWSER_SCREEN=${BROWSER_SCREEN:-1440x900x24}
+      - NOVNC_PUBLIC_URL=http://localhost:${NOVNC_PORT:-6081}/vnc.html?autoconnect=true&resize=scale
+    volumes:
+      # Профиль браузера, сценарии и снимки экрана переживают перезапуск:
+      # вход в систему, выполненный пользователем, не приходится повторять.
+      - ./data/browser:/data
+    shm_size: "1gb"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"

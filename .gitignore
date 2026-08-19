@@ -1,8 +1,32 @@
 # Environment variables & secrets
 .env
 *.env
+!.env.example
 access.md
-config/openclaw.json
+
+# Сгенерированный конфиг OpenClaw — содержит токен панели и ссылки на ключи.
+# Создается скриптом local_agent/setup.sh на каждой машине отдельно.
+local_agent/config/openclaw.json
+local_agent/config/openclaw.json.*
+
+# Рантайм-состояние OpenClaw (~330 МБ: sqlite-базы сессий, скачанные
+# GGUF-модели эмбеддингов qmd, логи, ключи устройств).
+local_agent/config/agents/
+local_agent/config/state/
+local_agent/config/logs/
+local_agent/config/identity/
+local_agent/config/devices/
+local_agent/config/completions/
+local_agent/config/plugin-skills/
+local_agent/config/workspace-attestations/
+
+# Рабочая директория агента — генерируется setup.sh, содержит личную память.
+local_agent/workspace/
+
+# Дампы JSON-схем OpenClaw (справочные артефакты, не часть проекта)
+local_agent/schema.json
+local_agent/schema_utf8.json
+local_agent/memory_schema.json
 
 # Databases & data
 qdrant_data/

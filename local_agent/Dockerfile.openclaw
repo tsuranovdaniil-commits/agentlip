@@ -1,0 +1,8 @@
+FROM openclaw/openclaw:latest
+
+# Переключаемся на root для глобальной установки пакетов
+USER root
+# Устанавливаем qmd глобально, чтобы агент мог его использовать для Qdrant/гибридной памяти
+RUN npm install -g @tobilu/qmd
+# Возвращаемся к пользователю node
+USER node

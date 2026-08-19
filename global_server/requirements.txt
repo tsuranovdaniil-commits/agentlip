@@ -1,4 +1,6 @@
-fastapi
-uvicorn
-httpx
-qdrant-client
+# Версии закреплены намеренно: незакрепленный qdrant-client подтянул 1.18,
+# где удален метод .search(), и сборка ломалась на ровном месте.
+fastapi==0.139.2
+uvicorn==0.51.0
+httpx==0.28.1
+qdrant-client==1.18.0

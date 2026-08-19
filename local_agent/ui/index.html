@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentLip — Профессиональный ИИ-Агент</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Оверлей для мобильных панелей -->
+        <div class="sidebar-overlay" id="sidebar-overlay" onclick="closeSidebars()"></div>
+        
+        <!-- Левая панель: Группированная История Диалогов -->
+        <aside class="sidebar">
+            <div class="logo-container">
+                <div class="logo-icon">🤖</div>
+                <div class="logo-text">
+                    <h2>AgentLip</h2>
+                    <span>ИИ-Агент Ведомства</span>
+                </div>
+            </div>
+
+            <div class="sidebar-actions">
+                <button class="new-chat-btn" onclick="createNewChat()">
+                    <span>+</span> Новый диалог
+                </button>
+                <button class="new-project-btn" onclick="createNewProject()">
+                    <span>📁</span> Проект
+                </button>
+            </div>
+
+            <!-- Группированный список диалогов (по Проектам) -->
+            <div class="sidebar-section history-section">
+                <div class="section-header">
+                    <span>💬 ИСТОРИЯ ДИАЛОГОВ</span>
+                </div>
+                <div class="chat-groups-list" id="chat-groups-list">
+                    <!-- Заполняется динамически из JS -->
+                </div>
+            </div>
+
+            <div class="status-card-footer">
+                <div class="status-indicator online"></div>
+                <span id="system-status-text">Система: Подключен</span>
+            </div>
+        </aside>
+
+        <!-- Главная область чата -->
+        <main class="chat-main">
+            <header class="chat-header">
+                <div class="header-info">
+                    <button class="mobile-menu-btn" id="mobile-menu-btn" onclick="toggleSidebar()">☰</button>
+                    <h1 id="current-chat-title">Отбор заявок</h1>
+                    <span class="sandbox-badge">🔒 Проектный контекст активен</span>
+                </div>
+
+                <!-- Верхний бар инструментов (Иконки справа) -->
+                <div class="header-tools-bar">
+                    <div class="tools-label">Инструменты:</div>
+                    <div class="tool-icon-btn" id="tool-transcription" onclick="toggleTool('transcription')" data-tooltip="🎙️ Транскрибация аудио: Перевод голосовых записей в текст">
+                        🎙️
+                    </div>
+                    <div class="tool-icon-btn" id="tool-doc-pdf" onclick="toggleTool('doc-pdf')" data-tooltip="📄 DOCX & PDF: Генерация официальных писем и отчётов">
+                        📄
+                    </div>
+                    <div class="tool-icon-btn" id="tool-meeting-minutes" onclick="toggleTool('meeting-minutes')" data-tooltip="📝 Протокол встреч: Сборка резюме и списка поручений">
+                        📝
+                    </div>
+                    <div class="tool-icon-btn" id="tool-ocr" onclick="toggleTool('ocr')" data-tooltip="👁️ OCR Сканер: Распознавание сканов и фотографий">
+                        👁️
+                    </div>
+                    <div class="tool-icon-btn" id="tool-connect_source" onclick="toggleTool('connect_source')" data-tooltip="🔌 1С и SQL: Выгрузка и интеграция с базами данных">
+                        🔌
+                    </div>
+
+                    <div class="tools-divider"></div>
+
+                    <!-- Иконка открытия панели файлов справа -->
+                    <div class="tool-icon-btn files-icon-btn" onclick="toggleFilesPanel()" data-tooltip="📁 Files: Дерево файлов песочницы проекта">
+                        📁
+                    </div>
+
+                    <!-- Иконка браузера справа -->
+                    <div class="tool-icon-btn browser-icon-btn" onclick="toggleBrowserModal()" data-tooltip="🌐 Экран Браузера (noVNC): Просмотр live-экрана и ввод паролей">
+                        🌐
+                    </div>
+                </div>
+            </header>
+
+            <!-- Сообщения чата -->
+            <div class="chat-messages" id="chat-messages">
+                <div class="message system-message">
+                    <div class="msg-avatar">🤖</div>
+                    <div class="msg-body">
+                        <strong>AgentLip — ИИ-Агент готов к работе!</strong>
+                        <p>Выберите нужный диалог в левой группе или кликните по файлам справа для анализа.</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Поле ввода с баром активных тегов -->
+            <footer class="chat-input-container">
+                <div id="selected-skills-bar" class="selected-skills-bar"></div>
+                <form id="chat-form" onsubmit="handleSend(event)">
+                    <div class="input-wrapper">
+                        <textarea id="user-input" placeholder="Введите сообщение..." rows="1" onkeydown="checkSubmit(event)" aria-label="Поле ввода сообщения"></textarea>
+                        <button type="submit" class="send-btn" id="send-btn" aria-label="Отправить сообщение">➔</button>
+                    </div>
+                </form>
+            </footer>
+        </main>
+
+        <!-- Правая панель файлов проекта (Files Tree Sidebar) -->
+        <aside class="files-sidebar" id="files-sidebar">
+            <div class="files-header">
+                <div class="files-title">Files</div>
+                <div class="files-header-actions">
+                    <div class="files-count" id="files-count-badge">0 файлов</div>
+                    <button class="files-close-btn" onclick="toggleFilesPanel()">✕</button>
+                </div>
+            </div>
+            <div class="files-search-box">
+                <input type="text" id="file-search-input" placeholder="Filter files... (?text to search contents)" oninput="filterFilesTree(this.value)">
+            </div>
+            <div class="file-tree-container" id="file-tree-container">
+                <!-- Дерево файлов генерируется JS -->
+            </div>
+            <div class="file-preview-card" id="file-preview-card" style="display: none;">
+                <div class="preview-card-header">
+                    <span id="preview-filename">00-AI-PROMPT.md</span>
+                    <button onclick="closeFilePreview()">✕</button>
+                </div>
+                <div class="preview-card-body" id="preview-file-body">
+                    <!-- Содержимое файла -->
+                </div>
+                <div class="preview-card-footer">
+                    <button class="btn-insert-path" onclick="insertFilePathToChat()">Вставить путь в чат</button>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Модальное окно noVNC для ввода паролей -->
+    <div class="modal-overlay" id="browser-modal">
+        <div class="modal-window">
+            <div class="modal-header">
+                <div class="modal-title">🌐 Виртуальный Экран Браузера (noVNC) — Ввод логина и пароля</div>
+                <button class="modal-close" onclick="toggleBrowserModal()">✕</button>
+            </div>
+            <div class="modal-body">
+                <iframe id="novnc-iframe" src="http://localhost:6081/vnc.html?autoconnect=true&resize=scale"></iframe>
+            </div>
+        </div>
+    </div>
+
+    <!-- Контекстное меню для чатов -->
+    <div id="chat-context-menu" class="chat-context-menu" style="display: none;">
+        <div class="context-menu-item" id="menu-rename">✏️ Переименовать</div>
+        <div class="context-menu-item" id="menu-delete" style="color: #ef4444;">🗑️ Удалить</div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>

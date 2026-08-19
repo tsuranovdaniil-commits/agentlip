@@ -4,19 +4,60 @@ services:
     container_name: global_qdrant
     restart: unless-stopped
     ports:
-      - "6333:6333"
+      - "${GLOBAL_QDRANT_PORT:-6333}:6333"
     volumes:
       - ./data/qdrant:/qdrant/storage
 
   global_broker:
-    build: 
+    build:
       context: .
       dockerfile: Dockerfile
     container_name: global_broker
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "${GLOBAL_BROKER_PORT:-8000}:8000"
     environment:
       - QDRANT_URL=http://global_qdrant:6333
+      # Ключ платформы "Мост" — нужен для векторизации (cifra48/embedding).
+      # Без него /upload и /search вернут 503, а /health покажет причину.
+      - BRIDGE_API_KEY=${BRIDGE_API_KEY:-}
+      - BRIDGE_BASE_URL=${BRIDGE_BASE_URL:-https://bridge-back.admlr.lipetsk.ru/api/v1}
+      - EMBED_MODEL=${EMBED_MODEL:-cifra48/embedding}
+      - VECTOR_SIZE=${VECTOR_SIZE:-1024}
     depends_on:
       - global_qdrant
+
+  global_postgres:
+    image: postgres:16-alpine
+    container_name: global_postgres
+    restart: unless-stopped
+    ports:
+      - "${GLOBAL_POSTGRES_PORT:-5433}:5432"
+    environment:
+      - POSTGRES_DB=agentlip_global
+      - POSTGRES_USER=global_admin
+      - POSTGRES_PASSWORD=global_password
+    volumes:
+      - ./data/postgres:/var/lib/postgresql/data
+      - ./db/schema.sql:/docker-entrypoint-initdb.d/schema.sql:ro
+
+  global_openclaw:
+    build:
+      context: .
+      dockerfile: Dockerfile.openclaw
+    container_name: global_openclaw
+    restart: unless-stopped
+    ports:
+      - "${GLOBAL_OPENCLAW_PORT:-8082}:8080"
+    environment:
+      - QDRANT_URL=http://global_qdrant:6333
+      - POSTGRES_URL=postgresql://global_admin:global_password@global_postgres:5432/agentlip_global
+      - BRIDGE_API_KEY=${BRIDGE_API_KEY:-}
+      - OPENCLAW_GATEWAY_TOKEN=${GLOBAL_OPENCLAW_TOKEN:-global-dev-token}
+    volumes:
+      - ./config:/home/node/.openclaw
+    depends_on:
+      - global_qdrant
+      - global_broker
+      - global_postgres
+

@@ -1,0 +1,5 @@
+FROM openclaw/openclaw:latest
+
+USER root
+RUN npm install -g @tobilu/qmd
+USER node

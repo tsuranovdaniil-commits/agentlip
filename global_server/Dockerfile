@@ -23,8 +23,10 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Копируем ИСКЛЮЧИТЕЛЬНО скомпилированный бинарный файл (.so)
+# Копируем скомпилированный бинарный файл (.so) и модули
 COPY --from=builder /app/*.so /app/
+COPY rlm /app/rlm
+COPY db /app/db
 
 # Запускаем Uvicorn (он умеет читать .so библиотеки как обычные модули)
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

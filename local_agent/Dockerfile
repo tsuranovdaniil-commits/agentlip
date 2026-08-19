@@ -23,7 +23,9 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Копируем ИСКЛЮЧИТЕЛЬНО скомпилированный бинарный файл (.so)
+# Копируем ИСКЛЮЧИТЕЛЬНО скомпилированный бинарный файл (.so) и модуль rlm
 COPY --from=builder /app/*.so /app/
+COPY rlm /app/rlm
+COPY ui /app/ui
 
 CMD ["uvicorn", "main:app", "--host", "0.0.0.0", "--port", "8000"]

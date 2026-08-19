@@ -1,4 +1,5 @@
-fastapi
-uvicorn
-httpx
-qdrant-client
+# Версии закреплены, чтобы сборка образа была воспроизводимой.
+fastapi==0.139.2
+uvicorn==0.51.0
+httpx==0.28.1
+qdrant-client==1.18.0
