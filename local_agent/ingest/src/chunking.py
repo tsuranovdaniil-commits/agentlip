@@ -50,9 +50,26 @@ def chunk(text: str, chunk_chars: int, overlap: int) -> list[str]:
         if buf and len(buf) + len(piece) + 1 > chunk_chars:
             chunks.append(buf)
             # Хвост предыдущего фрагмента переносим в следующий.
-            buf = (buf[-overlap:] + "\n" + piece).strip() if overlap > 0 else piece
+            buf = (_tail(buf, overlap) + "\n" + piece).strip() if overlap > 0 else piece
         else:
             buf = f"{buf}\n{piece}".strip() if buf else piece
     if buf:
         chunks.append(buf)
     return chunks
+
+
+def _tail(text: str, overlap: int) -> str:
+    """Хвост длиной до overlap, обрезанный по границе слова.
+
+    Срез по счётчику символов рвёт слово пополам: на корпусе надзорного блока так
+    начинались 126 фрагментов из 147 («зоряет гнёзда» вместо «разоряет гнёзда»).
+    Эмбеддинг обрубка — шум: место в контексте занимает, смысла не добавляет.
+    """
+    if len(text) <= overlap:
+        return text
+    tail = text[-overlap:]
+    # если срез попал внутрь слова — отступаем вперёд до ближайшего пробела
+    for i, ch in enumerate(tail):
+        if ch.isspace():
+            return tail[i + 1:].lstrip()
+    return tail.lstrip()
